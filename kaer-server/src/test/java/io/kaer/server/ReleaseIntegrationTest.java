@@ -343,11 +343,14 @@ public class ReleaseIntegrationTest {
                 releaseService.change(SCOPE, "limits", publish(1, "21"));
                 await(() -> policy.limit() == 21);
                 assertEquals(1, changes.timeouts.get());
-                // timeout 原文不变且 rules 不符合业务对象类型，检查其他键监听仍触发、已绑定的规则对象保留旧值。
+                // JSON 转换失败使本批 Spring 通知失败，整集快照仍已安装。
                 ReleaseCommand unrelated = publish(4, "8");
                 unrelated.content += "\nother=on\nrules=[true]";
                 releaseService.change(SCOPE, "order", unrelated);
-                await(() -> changes.other.get() == 1);
+                KaerConfig bootOrder = boot.getBean("kaer:order", KaerConfig.class);
+                await(() -> bootOrder.health().notifyFailedVersion == 5);
+                assertEquals("on", bootOrder.getRequired("other"));
+                assertEquals(0, changes.other.get());
                 assertEquals(1, changes.timeouts.get());
                 assertEquals(8, policy.rules.get(0).limit);
                 ReleaseCommand deleted = publish(5, "");
@@ -607,15 +610,38 @@ public class ReleaseIntegrationTest {
                 await(() -> "local-global".equals(consumer.mergedTimeout));
                 assertEquals("local", consumer.timeout);
                 await(() -> sdkChanges.count.get() == 2 && context.getBean(NativeChanges.class).count.get() == 2);
+                await(() -> sdkChanges.fromLimits != null);
+                assertEquals("12", sdkChanges.fromLimits.getChange("timeout").getOldValue());
+                KaerConfig springLimits = context.getBean("kaer:limits", KaerConfig.class);
+                await(() -> springLimits.health().notifyFailedVersion > 0);
+                assertNull(context.getBean(NativeChanges.class).fromLimits);
+                assertEquals(12, bean.limit());
                 for (NativeChanges observed : Arrays.asList(sdkChanges, context.getBean(NativeChanges.class))) {
-                    await(() -> observed.fromLimits != null && "limits".equals(observed.fromLimits.getDataSetId()));
-                    assertEquals("12",observed.fromLimits.getChange("timeout").getOldValue());
                     assertEquals("order",observed.last.getDataSetId());
                     ConfigChange deletion = observed.last.getChange("timeout");
                     assertEquals(ConfigChange.Type.DELETED, deletion.getType());
                     assertEquals("9", deletion.getOldValue());
                     assertNull(deletion.getNewValue());
                 }
+                // 同一批绑定转换失败时，两种业务监听都暂停；后续合法版本恢复通知。
+                java.util.concurrent.atomic.AtomicInteger events = new java.util.concurrent.atomic.AtomicInteger();
+                context.addApplicationListener((io.kaer.spring.KaerConfigChangedEvent event) -> {
+                    if ("order".equals(event.getDataSetId())) events.incrementAndGet();
+                });
+                ReleaseCommand invalid = publish(3, "11");
+                invalid.content += "\nworkers=invalid";
+                releases.change(SCOPE, "order", invalid);
+                await(() -> consumer.order.health().notifyFailedVersion > 0);
+                assertEquals("invalid", consumer.order.getRequired("workers"));
+                assertEquals(2, consumer.workers);
+                assertEquals(2, context.getBean(NativeChanges.class).count.get());
+                assertEquals(0, events.get());
+                ReleaseCommand valid = publish(4, "12");
+                valid.content += "\nworkers=7";
+                releases.change(SCOPE, "order", valid);
+                await(() -> consumer.order.health().isHealthy() && consumer.workers == 7);
+                assertEquals(3, context.getBean(NativeChanges.class).count.get());
+                assertEquals(1, events.get());
                 context.close();
                 assertFalse(context.getEnvironment().getPropertySources().contains("kaer:order"));
             }
@@ -635,6 +661,8 @@ public class ReleaseIntegrationTest {
         private volatile String mergedTimeout;
         @org.springframework.beans.factory.annotation.Value("${[marketing].message:default}")
         private volatile String message;
+        @org.springframework.beans.factory.annotation.Value("${[order].workers:2}")
+        private volatile int workers;
         @org.springframework.beans.factory.annotation.Value("${[order].timeout}")
         private volatile String timeout;
     }

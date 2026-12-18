@@ -1,100 +1,106 @@
 package io.kaer.spring;
 
-import io.kaer.core.listener.ConfigChange;
 import io.kaer.core.listener.KaerConfigChangedEvent;
 import io.kaer.spring.binding.BindingRegistry;
 import io.kaer.spring.binding.SpringKaerListeners;
-import java.util.*;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.TimeUnit;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.event.ContextRefreshedEvent;
 
-/** 在 Spring 单例准备好之前按集暂存净变化，完成绑定后再通知业务方法。 */
+/** 同步桥接 SDK 每集的有序通知线程和当前 Spring 容器。排队与积压合并由 SDK 负责。 */
 final class KaerRefreshBridge {
-    private final Map<String, PendingChanges> pending = new LinkedHashMap<>();
+    private static final Log LOG = LogFactory.getLog(KaerRefreshBridge.class);
+    private static final long CLOSE_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(5);
+
+    /** 仅记录已经取得容器、尚未结束投递的线程，用于关闭等待及识别回调内关闭。 */
+    private final Set<Thread> inFlight = new HashSet<>();
     private ConfigurableApplicationContext ready;
     private volatile boolean closed;
-    private final java.util.concurrent.CountDownLatch beansReady = new java.util.concurrent.CountDownLatch(1);
+    private long closeDeadline;
 
-    /** SDK 通知线程等待初始化完成，使通知版本覆盖同步 Spring 刷新。 */
-    void deliver(KaerConfigChangedEvent event) {
-        try {
-            beansReady.await();
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Spring refresh interrupted", failure);
-        }
-        changed(event);
-    }
-
-    synchronized void close() {
-        closed = true;
-        pending.clear();
-        ready = null;
-        beansReady.countDown();
-    }
-
-    /** 积压事件在锁外投递。排空期间到达的事件进入下一批，避免新通知越过积压通知。 */
     void attach(ConfigurableApplicationContext context) {
         context.addApplicationListener((ContextRefreshedEvent event) -> {
             if (event.getApplicationContext() != context) return;
-            while (true) {
-                Map<String, PendingChanges> backlog;
-                synchronized (this) {
-                    if (closed) return;
-                    if (pending.isEmpty()) {
-                        ready = context;
-                        beansReady.countDown();
-                        return;
-                    }
-                    backlog = new LinkedHashMap<>(pending);
-                    pending.clear();
-                }
-                backlog.forEach((dataSetId, batch) -> publish(context,
-                        KaerConfigChangedEvent.fromChanges(dataSetId, batch.changes), batch.touched));
+            synchronized (this) {
+                if (closed) return;
+                ready = context;
+                notifyAll();
             }
         });
     }
 
-    void changed(KaerConfigChangedEvent event) {
+    /** 只在当前上下文完成刷新后进入业务代码。等待和登记共用锁，业务回调在锁外执行。 */
+    void deliver(KaerConfigChangedEvent event) {
         ConfigurableApplicationContext context;
         synchronized (this) {
-            if (closed) return;
+            while (ready == null && !closed) {
+                try {
+                    wait();
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Spring refresh interrupted", failure);
+                }
+            }
+            ensureOpen();
             context = ready;
-            if (context == null) {
-                pending.computeIfAbsent(event.getDataSetId(), ignored -> new PendingChanges()).add(event);
-                return;
+            inFlight.add(Thread.currentThread());
+        }
+        try {
+            context.getBean(BindingRegistry.class).refresh(event.getDataSetId(), event.getKeys());
+            ensureOpen();
+            // 绑定成功后才开放两类业务通知；Kaer 监听方法失败时仍交付独立的 Spring 事件。
+            RuntimeException listenerFailure = null;
+            try {
+                context.getBean(SpringKaerListeners.class).publish(event);
+            } catch (RuntimeException failure) {
+                listenerFailure = failure;
+            }
+            ensureOpen();
+            try {
+                context.publishEvent(new io.kaer.spring.KaerConfigChangedEvent(context, event));
+            } catch (RuntimeException failure) {
+                if (listenerFailure == null) throw failure;
+                if (listenerFailure != failure) listenerFailure.addSuppressed(failure);
+            }
+            if (listenerFailure != null) throw listenerFailure;
+        } finally {
+            synchronized (this) {
+                inFlight.remove(Thread.currentThread());
+                notifyAll();
             }
         }
-        if (context.isActive()) publish(context, event, event.getKeys());
     }
 
-    private void publish(ConfigurableApplicationContext context, KaerConfigChangedEvent event, Set<String> touched) {
-        if (closed) return;
-        RuntimeException failure = null;
-        try { context.getBean(BindingRegistry.class).refresh(event.getDataSetId(), touched); }
-        catch (RuntimeException e) { failure = e; }
-        if (!closed && !event.getKeys().isEmpty()) {
-            try { context.getBean(SpringKaerListeners.class).publish(event); }
-            catch (RuntimeException e) { failure = e; }
-            if (!closed) context.publishEvent(new io.kaer.spring.KaerConfigChangedEvent(context, event));
+    private void ensureOpen() {
+        if (closed) throw new CancellationException("Spring refresh bridge is closed");
+    }
+
+    /** 拒收并唤醒启动期等待者。多个关闭入口共用截止时间；业务回调触发关闭时避免等待自身。 */
+    synchronized void close() {
+        if (!closed) {
+            closed = true;
+            ready = null;
+            closeDeadline = System.nanoTime() + CLOSE_TIMEOUT_NANOS;
+            notifyAll();
         }
-        if (failure != null) throw failure;
-    }
-
-    private static final class PendingChanges {
-        // 初始化中的 Bean 可能读过中间值，所以即使某个键最后改回原值，也要重新检查其字段绑定。
-        final Set<String> touched = new TreeSet<>();
-        final Map<String, ConfigChange> changes = new TreeMap<>();
-
-        void add(KaerConfigChangedEvent event) {
-            touched.addAll(event.getKeys());
-            event.getChanges().forEach((key, latest) -> {
-                ConfigChange first = changes.get(key);
-                String oldValue = first == null ? latest.getOldValue() : first.getOldValue();
-                String newValue = latest.getNewValue();
-                if (Objects.equals(oldValue, newValue)) changes.remove(key);
-                else changes.put(key, new ConfigChange(oldValue, newValue));
-            });
+        if (inFlight.contains(Thread.currentThread())) return;
+        while (!inFlight.isEmpty()) {
+            long remaining = closeDeadline - System.nanoTime();
+            if (remaining <= 0) {
+                LOG.warn("Spring refresh shutdown timed out with " + inFlight.size() + " delivery thread(s) still active");
+                return;
+            }
+            try {
+                TimeUnit.NANOSECONDS.timedWait(this, remaining);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 }
