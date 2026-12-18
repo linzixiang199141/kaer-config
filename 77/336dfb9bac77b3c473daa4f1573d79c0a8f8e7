@@ -1,0 +1,30 @@
+README.md
+  h_3407f4a8b1f0e2 168
+docs/客户端接入指南.html
+  h_3407f4a8b1f0e2 1,58
+docs/架构设计.md
+  h_3407f4a8b1f0e2 214
+docs/核心能力.html
+  h_3407f4a8b1f0e2 1
+kaer-console/src/main/resources/static/docs/capabilities.html
+  h_3407f4a8b1f0e2 1
+kaer-console/src/main/resources/static/docs/integration.html
+  h_3407f4a8b1f0e2 1,58
+kaer-server/src/test/java/io/kaer/server/ReleaseIntegrationTest.java
+  h_3407f4a8b1f0e2 346,350-353,613-618,626-644,664-665
+kaer-server/src/test/java/io/kaer/spring/KaerRefreshBridgeTest.java
+  h_3407f4a8b1f0e2 6,50-150,153-160,163-177
+kaer-spring/src/main/java/io/kaer/spring/KaerRefreshBridge.java
+  h_3407f4a8b1f0e2 6-11,15,17-21,24,29-32,37-38,41-49,51-74,79-80,83-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "77336dfb9bac77b3c473daa4f1573d79c0a8f8e7",
+  "prompts": {},
+  "humans": {
+    "h_3407f4a8b1f0e2": {
+      "author": "linzixiang199141 <45085325+linzixiang199141@users.noreply.github.com>"
+    }
+  }
+}
