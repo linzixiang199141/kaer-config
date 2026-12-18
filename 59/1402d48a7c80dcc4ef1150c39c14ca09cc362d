@@ -1,0 +1,28 @@
+docs/客户端接入指南.html
+  h_3407f4a8b1f0e2 131-141
+kaer-client/src/main/java/io/kaer/client/ConfigHealth.java
+  h_3407f4a8b1f0e2 32-34
+kaer-client/src/main/java/io/kaer/client/KaerClient.java
+  h_3407f4a8b1f0e2 387-396,404-405,410-414,426-427
+kaer-client/src/main/java/io/kaer/client/KaerConfig.java
+  h_3407f4a8b1f0e2 4,6-7,23,29-30,34,37-44,46,53,56-57,65,70,74
+kaer-client/src/main/java/io/kaer/client/NotificationBatch.java
+  h_3407f4a8b1f0e2 21-22
+kaer-client/src/test/java/io/kaer/client/EndpointRoutingTest.java
+  h_3407f4a8b1f0e2 75,83-84,95-100,159-170,219-223,237
+kaer-client/src/test/java/io/kaer/client/LifecycleTest.java
+  h_3407f4a8b1f0e2 79-82
+kaer-console/src/main/resources/static/docs/integration.html
+  h_3407f4a8b1f0e2 131-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "591402d48a7c80dcc4ef1150c39c14ca09cc362d",
+  "prompts": {},
+  "humans": {
+    "h_3407f4a8b1f0e2": {
+      "author": "linzixiang199141 <45085325+linzixiang199141@users.noreply.github.com>"
+    }
+  }
+}
