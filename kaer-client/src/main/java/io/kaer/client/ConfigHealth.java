@@ -29,6 +29,9 @@ public final class ConfigHealth {
         this.notificationFailures = notificationFailures;
     }
 
+    /** 当前进程已安装过快照。断连或后续更新失败时仍可读取上次安装的快照。 */
+    public boolean hasSnapshot() { return installedVersion > 0; }
+
     public boolean isHealthy() {
         return loadState == LoadState.LOADED && "CONNECTED".equals(connectionState)
                 && !notificationPending && notifyError.isEmpty() && installedVersion == notifiedVersion;

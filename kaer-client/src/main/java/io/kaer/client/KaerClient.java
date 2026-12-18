@@ -384,24 +384,34 @@ public final class KaerClient implements AutoCloseable {
             return;
         }
         try {
-            Wire.Snapshot snap=ClientCalls.blockingUnaryCall(channel,Rpc.FETCH,
-                    CallOptions.DEFAULT.withDeadlineAfter(3,TimeUnit.SECONDS),t);
-            if (!t.equals(snap.getTarget())) throw new IllegalStateException("snapshot identity mismatch");
+            Wire.Snapshot snap;
+            try {
+                snap = ClientCalls.blockingUnaryCall(channel, Rpc.FETCH,
+                        CallOptions.DEFAULT.withDeadlineAfter(3, TimeUnit.SECONDS), t);
+            } catch (StatusRuntimeException failure) {
+                loadFailed(dataSetId, "FETCH_FAILED/" + failure.getStatus().getCode().name());
+                disconnect(epoch, failure.getStatus());
+                return;
+            }
+            if (!t.equals(snap.getTarget())) throw new SnapshotValidationException("TARGET_MISMATCH");
             // 到此仅说明已取回匹配的响应；校验摘要和执行业务应用回调都在 apply 内完成。
             router.healthy(currentEndpoint);
             synchronized (this) { fetched.put(dataSetId,t.getVersion()); }
             apply(snap, false);
             try { cache.save(dataSetId,snap); } catch (IOException e) { LOG.warning("Cache write failed for "+dataSetId); }
             if (active.keySet().containsAll(requiredDataSetIds)) ready.complete(null);
-        } catch (StatusRuntimeException e) {
-            loadFailed(dataSetId, e.getStatus().getCode().name());
-            disconnect(epoch,e.getStatus()); return;
         } catch (Exception e) {
-            loadFailed(dataSetId, e.getClass().getSimpleName());
+            String reason = e instanceof SnapshotValidationException ? e.getMessage() : e.getClass().getSimpleName();
+            loadFailed(dataSetId, reason);
             if (existing == null && requiredDataSetIds.contains(dataSetId)) ready.completeExceptionally(e);
         }
         report();
     }
+    /** 固定诊断码可安全上报，避免携带配置正文或用户异常消息。 */
+    private static final class SnapshotValidationException extends IOException {
+        SnapshotValidationException(String code) { super(code); }
+    }
+
     private synchronized void loadFailed(String id, String error) {
         Progress p = progress.get(id);
         p.load = ConfigHealth.LoadState.FAILED;
@@ -413,8 +423,8 @@ public final class KaerClient implements AutoCloseable {
     private void apply(Wire.Snapshot snap, boolean cached) throws IOException {
         Wire.Target t=snap.getTarget();
         if (!snap.hasTarget() || t.getGeneration() < 0 || t.getRevision() <= 0 || t.getVersion() <= 0)
-            throw new IOException("invalid snapshot target");
-        if (!Rpc.digest(snap.getContent().toByteArray()).equals(t.getSha256())) throw new IOException("checksum mismatch");
+            throw new SnapshotValidationException("INVALID_TARGET");
+        if (!Rpc.digest(snap.getContent().toByteArray()).equals(t.getSha256())) throw new SnapshotValidationException("CHECKSUM_FAILED");
         Properties props=new Properties();
         props.load(new StringReader(snap.getContent().toStringUtf8()));
         Map<String,String> parsed=new TreeMap<>();

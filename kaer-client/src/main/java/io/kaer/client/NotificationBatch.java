@@ -18,7 +18,8 @@ final class NotificationBatch {
             pending.remove(receiver);
         } catch (RuntimeException failure) {
             failures++;
-            pending.put(receiver, new Failure(version, callback, failure.getClass().getSimpleName()));
+            String error = failure.getClass().getSimpleName();
+            pending.put(receiver, new Failure(version, callback, error.isEmpty() ? "RuntimeException" : error));
             LOG.log(Level.WARNING, "Configuration callback failed at version " + version, failure);
         }
     }

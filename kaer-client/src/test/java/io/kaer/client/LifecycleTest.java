@@ -76,6 +76,10 @@ public class LifecycleTest {
             while (config.health().loadTimeouts == 0 && System.nanoTime() < deadline) Thread.sleep(10);
             assertEquals(ConfigHealth.LoadState.TIMED_OUT, config.health().loadState);
             assertFalse(config.health().isHealthy());
+            assertFalse(config.health().hasSnapshot());
+            assertFalse(config.findIfLoaded("title").isPresent());
+            assertTrue(config.snapshot().isEmpty());
+            assertThrows(IllegalStateException.class, () -> config.getRequired("title"));
             assertEquals("fallback", config.getOrDefault("title", "fallback"));
             try { config.find("title"); fail("snapshot unavailable"); }
             catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("copy")); }

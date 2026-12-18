@@ -72,7 +72,7 @@ public class EndpointRoutingTest {
     }
 
     @Test public void callbackFailureKeepsInstalledSnapshotReadableUntilRetrySucceeds() throws Exception {
-        Server remote = serve("primary");
+        Server remote = serve("");
         java.util.concurrent.atomic.AtomicBoolean failCallback = new java.util.concurrent.atomic.AtomicBoolean(true);
         java.util.concurrent.CountDownLatch failed = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.atomic.AtomicInteger healthyCalls = new java.util.concurrent.atomic.AtomicInteger();
@@ -80,6 +80,8 @@ public class EndpointRoutingTest {
                 "test", "observer", false, cache.getRoot().toPath())) {
             client.subscribe("order");
             KaerConfig config = client.getConfig("order");
+            assertThrows(IllegalStateException.class, config::snapshot);
+            assertThrows(IllegalStateException.class, () -> config.getString("source", "fallback"));
             config.onChange(event -> healthyCalls.incrementAndGet());
             config.onChange("source", change -> {
                 if (failCallback.get()) {
@@ -90,7 +92,12 @@ public class EndpointRoutingTest {
             client.start(5000, 0);
             assertTrue(failed.await(2, TimeUnit.SECONDS));
             waitUntil(() -> config.health().notifyFailedVersion == 1);
-            assertEquals("primary", config.getRequired("source"));
+            assertEquals("", config.getRequired("source"));
+            assertEquals("", config.getString("source", "fallback"));
+            assertEquals("", config.findIfLoaded("source").get());
+            assertTrue(config.health().hasSnapshot());
+            assertFalse(config.find("absent").isPresent());
+            assertThrows(java.util.NoSuchElementException.class, () -> config.getRequired("absent"));
             assertEquals(1, config.health().installedVersion);
             assertEquals(0, config.health().notifiedVersion);
             assertEquals(1, config.health().notificationFailures);
@@ -149,6 +156,18 @@ public class EndpointRoutingTest {
         } finally { server.shutdownNow(); }
     }
 
+    @Test public void corruptFetchExposesChecksumFailureWithoutInstallingTheSnapshot() throws Exception {
+        Server server = serve("primary", new java.util.concurrent.atomic.AtomicReference<>(), ByteString.EMPTY);
+        try (KaerClient client = new KaerClient(new DirectEndpoints("127.0.0.1:" + server.getPort()),
+                "test", "checksum", false, cache.getRoot().toPath())) {
+            client.subscribeOptional("order").start(5000, 0);
+            KaerConfig order = client.getConfig("order");
+            waitUntil(() -> "CHECKSUM_FAILED".equals(order.health().lastError));
+            assertEquals(ConfigHealth.LoadState.FAILED, order.health().loadState);
+            assertFalse(order.health().hasSnapshot());
+        } finally { server.shutdownNow(); }
+    }
+
     private KaerBootstrap.Builder scoped(EndpointProvider provider, String scope) {
         return KaerBootstrap.builder().endpointProvider(provider).token("test").instance("same-node")
                 .cacheDir(cache.getRoot().toPath()).cacheScope(scope).tls(false).required("order")
@@ -197,6 +216,11 @@ public class EndpointRoutingTest {
     }
 
     private Server serve(String source, java.util.concurrent.atomic.AtomicReference<Wire.ClientReport> first) throws Exception {
+        return serve(source, first, ByteString.copyFromUtf8("source=" + source));
+    }
+
+    private Server serve(String source, java.util.concurrent.atomic.AtomicReference<Wire.ClientReport> first,
+            ByteString responseContent) throws Exception {
         ByteString content = ByteString.copyFromUtf8("source=" + source);
         Wire.Target target = Wire.Target.newBuilder().setDataSetId("order").setVersion(1)
                 .setRevision(1).setSha256(Rpc.digest(content.toByteArray())).build();
@@ -210,7 +234,7 @@ public class EndpointRoutingTest {
                     public void onCompleted() { out.onCompleted(); }
                 }))
                 .addMethod(Rpc.FETCH, ServerCalls.asyncUnaryCall((request,out) -> {
-                    out.onNext(Wire.Snapshot.newBuilder().setTarget(target).setContent(content).build());
+                    out.onNext(Wire.Snapshot.newBuilder().setTarget(target).setContent(responseContent).build());
                     out.onCompleted();
                 })).build();
         return ServerBuilder.forPort(0).addService(service).build().start();
