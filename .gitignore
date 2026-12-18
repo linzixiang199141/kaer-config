@@ -1,0 +1,11 @@
+target/
+data/
+.kaer-cache/
+.idea/
+*.iml
+.DS_Store
+
+.local-debug.env
+
+kaer-console/node_modules/
+kaer-console/dist/

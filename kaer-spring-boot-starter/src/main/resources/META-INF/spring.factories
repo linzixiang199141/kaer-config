@@ -1,0 +1,4 @@
+org.springframework.boot.context.config.ConfigDataLocationResolver=io.kaer.spring.configdata.KaerLocationResolver
+org.springframework.boot.context.config.ConfigDataLoader=io.kaer.spring.configdata.KaerConfigLoader
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=io.kaer.spring.binding.KaerBindingConfiguration
+org.springframework.boot.env.EnvironmentPostProcessor=io.kaer.spring.configdata.KaerPropertyPrecedence

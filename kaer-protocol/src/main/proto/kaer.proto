@@ -1,0 +1,60 @@
+syntax = "proto3";
+package kaer.v1;
+option java_package = "io.kaer.protocol";
+option java_outer_classname = "Wire";
+
+// 一个配置集最近的同步状态。data_set_id 标识订阅集，revision 指已安装目标的计划修订。
+message Subscription {
+  string data_set_id = 1;
+  // 已装入 SDK 的内容版本；业务监听器的执行结果不单独编码在此字段。
+  int64 applied = 2;
+  int64 revision = 3;
+  // 最近处理该集目标时记录的异常类型，成功后清空。
+  string error = 4;
+  // 最近取回并匹配目标身份的快照版本，可能领先于 applied。
+  int64 fetched = 5;
+  int64 generation = 6;
+  // 最近完成 SDK 同步回调的内容版本。发生失败或仍在排队时可能滞后于 applied。
+  int64 notified_version = 7;
+  string notify_error = 8;
+  int64 notify_failed_version = 9;
+  string load_state = 10;
+  // 缺失表示该 SDK 未报告队列状态。相同内容版本也可能正在执行新监听器的基线。
+  optional bool notification_pending = 11;
+}
+// 初次订阅、处理目标后和定时补报均发送所有订阅集的状态。
+message ClientReport {
+  // 部署实例名，同一实例在不同配置集分别计算灰度分桶。
+  string instance = 1;
+  // 客户端创建时生成的启动标识，区分同一实例名的多次启动。
+  string boot = 2;
+  // 本流订阅的各配置集及其生效进度。
+  repeated Subscription subscriptions = 3;
+  // 同一 boot 内单调递增，数据库据此忽略重复及乱序报告。
+  int64 sequence = 4;
+}
+// 某实例在当前计划修订下应获取的配置集目标；通知和取快照请求共用此消息。
+message Target {
+  string data_set_id = 1;
+  // 实例命中的稳定或候选快照版本号。
+  int64 version = 2;
+  int64 revision = 3;
+  // 完整快照原始字节的 SHA-256 小写十六进制摘要。
+  string sha256 = 4;
+  // 人工接管后的发布代次；仅在同一代次内比较修订。
+  int64 generation = 5;
+}
+// 一个配置集的完整快照，也作为 SDK 的本地缓存格式。
+message Snapshot {
+  // 包含配置集、内容版本、计划修订与摘要，客户端与请求目标逐项比对。
+  Target target = 1;
+  // 完整的 UTF-8 Properties 文本，客户端解析后对比前后快照得到变更键。
+  bytes content = 2;
+}
+// 分别传输目标通知与配置正文。
+service Distribution {
+  // 双向流：上行提交订阅状态，下行按计划修订发送目标。
+  rpc Watch(stream ClientReport) returns (stream Target);
+  // 一次请求读取该实例当前目标的整个快照。
+  rpc GetSnapshot(Target) returns (Snapshot);
+}

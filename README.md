@@ -1,0 +1,320 @@
+# Kaer Config · 卡尔配置中心
+
+Java 配置发布与订阅服务。SDK 通过显式 IP 或域名直连，使用 gRPC 双向订阅流接收目标版本，一元 RPC 拉取快照。一个进程可订阅多份配置。
+
+## 构建和运行
+
+使用完整 JDK 8 和 Maven 3.8+。先用 `mvn -v` 确认 Maven 使用的 JDK。Spring Boot 基线为 2.7.18，编译目标为 Java 8。仓库包含协议生成源码，普通构建无需安装 protoc。
+
+```sh
+mvn clean install
+export KAER_ADMIN_SECRET="$(openssl rand -hex 24)"
+export KAER_CLIENT_SECRET="$(openssl rand -hex 24)"
+export KAER_ADMINS="local/demo/dev=${KAER_ADMIN_SECRET}"
+export KAER_CLIENTS="local/demo/dev=${KAER_CLIENT_SECRET}"
+java -jar kaer-server/target/kaer-server-0.1.0.jar
+```
+
+独立 Vue 控制台入口为 `http://127.0.0.1:5173/`，Server 管理 API 为 `http://127.0.0.1:8080/api/data-sets`，gRPC 为 `127.0.0.1:9080`，默认 H2 数据库位于启动目录的 `data/`。在管理页面输入当前 shell 中 KAER_ADMIN_SECRET 的值，新建配置集 `order`，添加 STRING 字段 `timeout`，值填 `3s`，计划修订填 0，首次全量发布。每个字段可选择 STRING、JSON、XML 或 YAML。值按文本存储，控制台在编辑和提交时校验格式，服务端在提交草稿及发布时复核。既有 Properties 请求仍可使用 content，字段编辑接口使用 fields，二者互斥。旧快照的字段默认显示为 STRING。
+
+管理令牌可授权一个或多个 `租户/应用/环境`，同一范围可配置多枚独立管理令牌，条目以逗号分隔。发布命令支持基线修订检查、幂等、稳定分桶灰度、扩量、暂停、恢复和历史回滚。开启 `kaer.approval-required=true` 后，通过页面提交审批，另一枚同范围管理令牌查看内容并批准执行。此模式以凭据区分审批者；个人身份与企业目录集成见设计文档。
+
+## 本机 MySQL 调试入口
+
+本机 IDEA Server 运行配置关闭了自动建表。已有 MySQL 库升级到按配置项勾选发布时，请先在目标库执行 `kaer-storage/src/main/resources/migrations/mysql-add-field-edit.sql`。缺少 `field_edit` 表会导致工作台加载配置列表时返回 HTTP 500。
+
+
+每个终端先进入工程根目录。以下命令使用已创建的本机调试凭据文件。Java 启动可使用 JDK 8。
+
+1. Server 入口为 `io.kaer.server.KaerServer`。执行 `source .local-debug.env`，再执行 `java -jar kaer-server/target/kaer-server-0.1.0.jar --spring.profiles.active=mysql --spring.sql.init.mode=never`。HTTP 管理端口 8080，gRPC 端口 9080。
+2. 控制台 Java 入口为 `io.kaer.console.KaerConsole`。IDEA 重新加载根 Maven 工程后直接运行 main，或执行 `java -jar kaer-console/target/kaer-console-0.1.0.jar`。打开 `http://127.0.0.1:5173/`，使用 KAER_ADMIN_SECRET 登录。Java 默认将 /api 转发到本机 8080，可用 KAER_API_ORIGIN 覆盖。Vue 编译产物随模块保存，日常 Java 启动无需 Node。修改 Vue 后，在 kaer-console 下执行 `npm ci && npm run build` 更新 src/main/resources/static，再重新构建 Java 模块。需要前端热更新时也可单独运行 `npm run dev`，同一时间只启动一个 5173 服务。
+3. 调试客户端入口为 `io.kaer.demo.DebugClient`。在另一个终端执行 `source .local-debug.env` 和 `java -jar kaer-debug-client/target/kaer-debug-client-0.1.0.jar`。首次使用新的数据库时，先从控制台发布 order 配置集。已准备的 kaer_debug 库含有该配置集。
+
+## 普通 Java 原生 Demo
+
+在 IDEA 重新加载 Maven 工程，运行 `kaer-native-demo` 模块的 `io.kaer.demo.NativeClientDemo.main`。该模块只依赖 `kaer-client`。运行配置中设置 `KAER_ENDPOINTS=127.0.0.1:9080`、`KAER_INSTANCE=native-demo-01`、`KAER_TLS=false`，以及该工作空间的客户端读取凭证 `KAER_TOKEN`。请先启动 Server 并发布 `order` 数据集。
+
+例如首次发布 `timeout=3s`，启动 Demo 后会打印当前值，并收到 `ADDED: null -> 3s` 初值回调。再把它发布为 `5s`，可看到 `MODIFIED: 3s -> 5s`。在 IDEA 运行窗口按回车退出。
+
+## 普通 Java 原生读取
+
+推荐在应用入口调用 KaerBootstrap.start。部署侧注入客户端凭证；本机明文示例：
+
+```sh
+export KAER_ENDPOINTS=127.0.0.1:9080
+export KAER_INSTANCE=order-java-01
+export KAER_TLS=false
+```
+
+部署需提供 endpoints、instance 和 token。先读取 JVM 系统属性（如 -Dkaer.endpoints），再读取对应的 KAER_* 环境变量（连字符转下划线）。令牌优先级为 -Dkaer.token、KAER_TOKEN、KAER_CLIENT_SECRET。可选属性与 Spring 同名：kaer.tls 默认 true，kaer.cache-dir 默认 .kaer-cache，kaer.startup-timeout-ms 默认 5000，kaer.cache-max-age-ms 默认 0，kaer.load-balancer 默认 random，kaer.local-zone 默认空。
+
+```java
+try (KaerBootstrap bootstrap = KaerBootstrap.start("order", "limits")) {
+    KaerConfig order = bootstrap.getConfig("order");
+    String timeout = order.getString("timeout", "3s");
+    // 在应用生命周期内复用 bootstrap 和 order；每次 getString 读取最新生效值。
+}
+```
+
+示例中的两个配置集均需事先发布；仅读取 order 时调用 KaerBootstrap.start("order")。需要绑定 POJO 或安装前校验时使用显式启动流程。在 subscribe("order") 并成功 start 后获取 KaerConfig。业务可长期持有它，每次 getString 读取本机最新生效值；默认值仅用于缺键。一次业务操作需读取同一版本的多个键时，取一次 snapshot()。
+
+```java
+KaerConfig order = client.getConfig("order");
+String timeout = order.getString("timeout", "3s");
+Map<String, String> sameVersion = order.snapshot();
+```
+
+普通 Java 在应用入口调用 KaerBootstrap.start("order", "limits")，将 bootstrap.getConfig("order") 传给业务对象。普通 Spring 和 Spring Boot 可在构造参数上声明 @Qualifier("kaer:order") KaerConfig order。order.onChange("timeout", listener) 会先交付注册时已有的值，再按序交付后续变化。
+
+## 普通 Java 对象绑定
+
+引入 `io.kaer:kaer-client:0.1.0`。两个值注解位于 `io.kaer.core.annotation`，由 SDK 传递引入的 `kaer-core` 提供。独立配置模型只需依赖 `io.kaer:kaer-core:0.1.0`。普通对象由调用方在客户端启动前显式登记。
+
+```java
+class Policy {
+    @io.kaer.core.annotation.KaerValue(dataSetId = "order", key = "timeout", defaultValue = "3")
+    volatile int timeout;
+
+    @io.kaer.core.annotation.KaerJsonValue(dataSetId = "order", key = "rules", defaultValue = "[]")
+    volatile java.util.List<String> rules;
+}
+
+Policy policy = new Policy();
+client.subscribe("order", snapshot -> {}).bind(policy);
+client.start(5000, 86400000);
+```
+
+先订阅对象引用的全部配置集。初次加载和离线缓存恢复都会填充字段或调用单参数 void 方法。后续配置变更由 SDK 更新同一对象。普通值可绑定字符串、数值或布尔等标量，结构化值使用 JSON 注解。运行期单个成员转换失败会保留该字段旧值，其他成员继续刷新。多个字段需要原子切换时，在整集回调内构造完整对象再替换引用。
+
+## 多节点建连
+
+普通 Spring 和 Spring Boot 均可在本地启动配置中设置 `kaer.load-balancer`。SDK 在建立或重建 Watch 时选择一个节点，心跳和快照请求复用该连接。
+
+| 取值 | 建连行为 |
+| --- | --- |
+| `random`（默认） | 每轮打乱去重后的地址列表，依次尝试。 |
+| `round-robin` | 每个客户端独立选择起点，之后按配置顺序循环尝试。 |
+| `consistent-hash` | 以 `kaer.instance` 和端点地址计算 Rendezvous 哈希，同一实例标识有稳定的首选节点。各实例应使用各自的标识。 |
+
+例如，北京客户端可以配置两个本机房节点和一个上海备用节点：
+
+```properties
+kaer.local-zone=bj
+kaer.endpoints=bj@server-a:9080,bj@server-b:9080,sh@server-c:9080
+kaer.load-balancer=round-robin
+```
+
+普通 Java 使用 `new DirectEndpoints(endpoints, "bj")`。未设置本机房时所有地址同级；未标注机房的地址和异地地址均可备用。每轮先从可尝试的本机房端点中选点，再尝试备用端点。传输不可用或 RPC 超时时，该客户端对相应地址按 2、4、8、16、30 秒冷却，全体冷却时等待最早到期时间。成功拉到匹配目标的快照后清除该地址的失败计数。异地连接健康时继续复用；本机房恢复后，在后续重连时优先选择。
+
+普通 Java 可使用 `KaerClient` 的第六个构造参数传入 `EndpointLoadBalancers.named("round-robin")` 或自定义 `EndpointLoadBalancer`。单地址配置始终连接该地址。健康连接持续复用，新增节点会在后续建连时承接客户端。
+
+## 普通 Spring 应用接入
+
+引入 `io.kaer:kaer-spring:0.1.0`，在已注册的配置类上加 `@EnableKaerConfig`。例如，使用 Spring 的 `@PropertySource` 从类路径读取部署参数：
+
+```java
+@Configuration
+@PropertySource("classpath:kaer.properties")
+@io.kaer.spring.EnableKaerConfig
+public class OrderConfig {
+}
+```
+
+```properties
+kaer.data-set-ids=order,limits
+kaer.endpoints=config.example.com:9080
+kaer.instance=orders-node-01
+kaer.token=${KAER_CLIENT_SECRET}
+```
+
+SDK 默认使用 TLS，启动等待 5000 毫秒。以 `kaer.cache-max-age-ms` 设置允许离线启动的缓存年龄，默认 0 表示关闭离线启动。连接参数由 Spring Environment 提供，需在容器初始化时可见。配置集按声明顺序加入 Environment；对于同名键，普通 Spring 默认 `kaer.property-precedence=local-first`。设置 `kaer-first` 时，远端属性源放在标准系统环境变量之后、本地配置文件之前。专属注解始终按集和键读取。
+
+启用注解会在业务 Bean 创建前装入配置并登记处理器，随上下文启动动态刷新，关闭时释放客户端。需要自定义属性源组织时仍可使用 `KaerSpringSources` 手动接入。
+
+## Spring Boot 应用接入
+
+依赖 `io.kaer:kaer-spring-boot-starter:0.1.0`，在应用的 application.properties 中声明：
+
+```properties
+spring.config.import=kaer:order
+kaer.endpoints=127.0.0.1:9080,backup.example.com:9080
+kaer.token=${KAER_CLIENT_SECRET}
+kaer.instance=orders-node-01
+kaer.tls=false
+kaer.startup-timeout-ms=5000
+kaer.cache-dir=./.kaer-cache
+kaer.cache-max-age-ms=86400000
+```
+
+同一条流加载多个集时使用 `kaer:order+limits`。实例 ID 由部署提供，保持稳定以复用灰度分桶和本地缓存。配置在业务 Bean 创建前载入。动态读取用 Spring Environment.getProperty；启动时注入的固定字段和已有资源对象需要业务显式切换。协议字段 applied 表示该集的 SDK 快照已安装。通过 KaerConfig.health() 可区分安装版本、同步监听通知版本及失败版本。业务资源要纳入通知确认时，应在回调返回前完成切换，失败则抛出异常。健康退出时关闭客户端。
+
+```java
+try (KaerClient client = new KaerClient(
+        new DirectEndpoints("localhost:9080"), token, "orders-node-01", false, cacheDir)) {
+    client.subscribe("order", values -> activePolicy.set(buildAndValidatePolicy(values)));
+    client.getConfig("order").onChange("timeout", change -> recordTimeoutChange(change.current));
+    client.start(5000, 86400000);
+    runApplication();
+}
+```
+
+普通 Java 可通过 subscribeOptional("experiments") 声明可选数据集。首次在线装入前 snapshot() 返回空映射，getString(key, defaultValue) 返回默认值。subscribe 和 KaerBootstrap.start 中的集仍为必需集，离线启动只恢复必需集。仅订阅可选集时 start 建立后台监听后即可返回。
+
+对启动后必须存在的键，使用 `order.getRequired("timeout")`。需要区分缺键和可选集未就绪时，使用 `find`，只有快照已装入且缺键时才返回 Optional.empty()。监听失败后可以读取 `order.health().notifyError`，修复原因后调用 `order.retryNotifications()`，通过重新读取 health() 确认追平。
+
+从旧版升级且依赖离线启动时，先保持服务端在线，让每个实例重新加载必需集并写入新的 .cache 文件。部署可按环境、集群及稳定灰度身份设置 kaer.cache-scope（例如 orders/product/east）；Java builder 对应 cacheScope(...)，原生部署也可设置 KAER_CACHE_SCOPE。新 scope 首次使用需在线加载。未设置 scope 时，不同环境使用不同的 kaer.cache-dir。SDK 在恢复时校验目录、实例、凭证、目标、内容及写入时间。
+
+
+同一数据集或同一 key 可登记多个监听器，同类监听器按注册顺序异步执行。通过 KaerConfig 注册时，当前已有值先按新增异步交付，随后接收净变化。整集回调可用 event.isInitial() 识别基线。每个数据集积压达到 32 项后，连续更新合并为队尾至最新快照的净变化，注册新监听器会建立新的投递边界，期间改回原值的键不会通知。读取当次变化请使用事件中的旧值和新值。Spring 先尝试刷新绑定再调用业务监听，字段可能已反映更新的快照。
+
+心跳每 10 秒通过当前 Watch 上报最近完成的安装状态。同步 SnapshotApplier 成功后才能切换快照，后续异步业务监听器的执行结果不计入 applied。
+
+### 在运行中的 Spring Bean 使用新值
+
+Starter 在已有 Bean 上按变化键重新绑定。发布 `order` 中的 `timeout=5s` 后，调用方继续使用原来的 Bean 引用，下一次调用 `timeout()` 会读到 `5s`。删除该 key 后，示例使用默认值 `3s`。
+
+```java
+@Component
+public class OrderPolicy {
+    @Value("${timeout:3s}")
+    private volatile String timeout;
+
+    public String timeout() {
+        return timeout;
+    }
+}
+```
+
+业务若只想监听某个配置集中的某个 key，可以在 Spring Bean 中声明下面的方法。事件包含本次相对本机上次生效快照新增、修改和删除的 key。只修改同集的其他 key 时，该方法不会被调用。
+
+```java
+@io.kaer.core.annotation.KaerListener(dataSetId = "order", keys = "timeout")
+public void timeoutChanged() {
+    logger.info("order.timeout 已更新");
+}
+```
+
+### JSON 对象注入
+
+在控制台为 `order.rules` 选择 JSON，填写 `[{"limit":8}]`。选择格式只决定文本的校验规则，Java 注入类型由业务代码定义。XML 和 YAML 值可以通过 String 原样读取。
+
+```java
+@Component
+public class OrderRules {
+    @KaerJsonValue(dataSetId = "order", key = "rules", defaultValue = "[]")
+    private volatile List<Rule> rules;
+
+    public static class Rule {
+        public int limit;
+    }
+}
+```
+
+@KaerJsonValue 可用于字段和单参数 void setter，支持 POJO、List 和 Map 等具体泛型。发布新 JSON 时，Starter 先构造新对象再写入绑定。启动阶段必需值缺失或反序列化失败会使 Bean 初始化失败。普通 Java 应用可用 `KaerJson.write(object)`、`KaerJson.read(text, Rule.class)` 或传入 Jackson TypeReference 处理泛型。
+
+### 指定 Spring @Value 的取值优先级
+
+在业务应用本地的 application.properties 配置 `kaer.property-precedence=local-first`，或用启动参数设置。该选项在启动时读取，修改后重启应用。
+
+| 取值 | 本地配置定义 timeout 且 order 数据集也定义 timeout 时 |
+| --- | --- |
+| `spring-default`（默认） | 使用 Spring Boot 原有的 Config Data 导入顺序 |
+| `local-first` | 先读本地配置文档，缺失时读 Kaer |
+| `kaer-first` | 先读 Kaer，缺失时读本地配置文档 |
+
+例如本地 `timeout=3s`、Kaer 中 `timeout=5s`，local-first 下 @Value 注入 3s，kaer-first 下为 5s。命令行 `--timeout=9s` 在两种模式下均覆盖为 9s。策略调整 Spring Environment 的属性源顺序，也适用于 Environment.getProperty 等标准读取入口。Starter 追踪普通 @Value 的单一占位符实例字段（如 `${timeout:3s}`）。复合占位符、SpEL 和构造参数沿用 Spring 的初始化行为。@KaerValue 始终按 dataSetId/key 读取。普通 `@Value("${timeout:3s}")` 从所有属性源按优先级取值；删除当前生效值后，会重新读取下一优先级的同名键。需要限定数据集时可写 `@Value("${[order].timeout:3s}")`，只允许 order 提供远端值。本地同名限定属性仍参与 Spring 排序。数据集 ID 和键都允许点号，方括号用于标出 ID 边界。
+
+### 显式绑定 Kaer 配置
+
+`@KaerValue` 使用字面量 `dataSetId` 和 `key` 指定订阅配置集及键。作用域由接入令牌确定。例如两个集都存在 `timeout` 时，下面的字段始终取 `order.timeout`，setter 取 `limits.timeout`。本地同名属性可以通过 Spring @Value 读取，Kaer 注解始终读取对应集的 SDK 快照。两个集需通过 `spring.config.import=kaer:order+limits` 导入。
+
+```java
+@Component
+public class OrderSettings {
+    @KaerValue(dataSetId = "order", key = "timeout", defaultValue = "3s")
+    private volatile Duration timeout;
+
+    private volatile int limit;
+
+    @KaerValue(dataSetId = "limits", key = "timeout")
+    public void setLimit(int value) {
+        this.limit = value;
+    }
+}
+```
+
+字段支持可写实例字段（含 private）。方法支持返回 void 且只有一个参数的实例方法。注解放在方法声明上，参数类型决定转换目标。创建 Bean 时完成注入，运行期仅更新命中 dataSetId/key 的绑定。使用 volatile 字段，或在 setter 内通过 AtomicReference 等机制向业务线程发布新对象。缺 key 时使用显式 defaultValue，未给默认值或类型转换失败时 Bean 创建失败。缺少配置集导入也会使 Bean 创建失败。支持类型由 Spring Boot ApplicationConversionService 决定。
+
+```java
+@Component
+public class OrderConfigListener {
+    @KaerListener(dataSetId = "order", keys = {"timeout", "retries"})
+    public void changed(KaerConfigChangedEvent event) {
+        event.getChanges().forEach((key, change) -> {
+            // change.getOldValue() 和 change.getNewValue() 是两份快照中的配置原文。
+            logger.info("配置键 {} 的变更类型 {}", key, change.getType());
+        });
+    }
+}
+```
+
+业务监听方法可无参，也可以接收一个 KaerConfigChangedEvent。事件包含该集全部实际变化的 key 及其旧值、新值和类型。新增时旧值为 null，删除时新值为 null，空字符串是有效值。多个 key 取交集，有任意命中时每次快照变更调用一次。省略 keys 表示监听整个集。首次加载只执行值注入，监听方法从运行期变更开始接收通知。监听注解位于 `io.kaer.core.annotation`，事件位于 `io.kaer.core.listener`。Spring 自动发现 Bean 上的方法。纯 Java 在启动前调用 `client.subscribe("order").bind(new OrderConfigListener())`，业务类可以去掉 `@Component`。两种方式都由 Kaer 完成监听注册、按键过滤和通知，支持多个业务方法同时关注同一个键。原先从 kaer-spring 导入监听注解的应用需改用 `io.kaer.core.annotation.KaerListener` 并重新编译。
+
+服务端每秒核对订阅目标，通过 gRPC 通知 Java SDK。SDK 拉取并校验快照，替换当前配置后通知 Starter。Starter 更新已有 Bean 的匹配绑定，随后通知 Kaer 监听方法并发布兼容用的 Spring 事件。转换失败会记录字段名并保留该绑定旧值。实例 ACK 表示 SDK 已安装快照。多个字段与业务资源需要整体校验和一次切换时，使用核心 SDK 的 subscribe 回调。
+
+首次明确的网络故障可使用有效磁盘快照启动；权限拒绝不触发降级。正常使用 TLS 时设置服务端 kaer.grpc.cert 和 kaer.grpc.key，客户端保持默认 TLS 并信任签发 CA。管理 HTTP 及机房复制链路的 HTTPS 可通过平台网关或 Spring Boot 的 server.ssl 配置启用。
+
+## 跨节点运行
+
+主节点添加 `kaer.peers=local/demo/dev=<专用复制令牌>`。从节点使用独立数据库和端口，设置下列参数：
+
+```properties
+kaer.replica.upstream=https://primary.example.com
+kaer.replica.scope=local/demo/dev
+kaer.replica.token=${KAER_PEER_TOKEN}
+```
+
+从节点也须配置相同作用域的应用读取令牌和本节点的管理凭据。单个从节点当前复制一个作用域中的所有配置集，以单集修订号为游标分批重放主节点的持久化发布命令。副本拒绝配置写入，链路中断时继续提供已有版本，恢复后追平。完成旧主隔离后可按工作空间执行[人工主备切换](docs/机房人工接管.md)。实例 ACK 保存在所连接节点的数据库。每个节点独立部署与备份。默认绑定回环地址，跨机器部署需配置监听地址和 TLS。
+
+## 工程结构
+
+| 模块 | 内容 |
+| --- | --- |
+| kaer-protocol | Protobuf 协议、生成的 Java 消息、gRPC 方法描述 |
+| kaer-server | Spring Boot 服务、管理页面与 API、发布审批、复制与 gRPC 分发 |
+| kaer-storage | H2 表结构、发布与审批 Mapper、实例 ACK 和机房复制 SQL（MyBatis） |
+| kaer-core | 共享值注解、字段与 setter 的绑定逻辑及解码器接口，仅依赖 JDK |
+| kaer-client | EndpointProvider、直连实现、热更新、ACK、本地快照与恢复、普通对象注解绑定 |
+| kaer-spring | Spring Bean 处理器、普通 @Value 刷新、属性源与 Spring 事件 |
+| kaer-spring-boot-starter | Config Data 导入、Boot 属性源排序和自动装配 |
+
+[正式架构设计](docs/架构设计.md) 描述一期目标。本实现已覆盖发布、订阅、灰度、审批、回滚和只读副本的核心链路。企业 OIDC 登录与目录同步、完整租户/成员/RBAC 工作台、机房 ACK 汇总、自动故障切主、生产容量与灾备验收仍在设计范围内。协议当前支持整集发布及字段删除；已支持人工接管发布代次，配置集撤销墓碑待实现。
+### 控制台变更对比与实例 IP
+
+编辑字段时会按 key、格式和文本对比加载时的快照。发布记录可任选两个内容版本逐项比较。编辑期间控制台每 15 秒检查一次当前配置集修订，发现新发布时保留当前输入并提供远端差异入口。实例回报的客户端 IP 来自 gRPC 连接对端；穿过四层代理时可能显示代理地址。老报告在该客户端再次上报后补齐。升级已有 MySQL 库时先执行 kaer-storage/src/main/resources/migrations/mysql-add-instance-ip.sql 一次，再启动新版 Server。
+
+### 企业 SSO（OAuth2 Proxy 接入）
+
+在企业网关把同源 /oauth2/ 转发到对接企业 IdP 的 OAuth2 Proxy，其他路径转发到 Java Console。OAuth2 Proxy 启用 set-xauthrequest，配置安全会话 Cookie（路径 /），并允许登录后返回控制台。Console 的 kaer.console.sso.auth-url 指向受信的 /oauth2/auth 校验端点，例如 http://127.0.0.1:4180/oauth2/auth。Console 的 kaer.console.sso.accounts 配置为 JSON 对象，键为认证服务返回的 X-Auth-Request-User，值为该员工独有的已授权 Kaer 管理令牌，从部署密钥注入。每位审批人使用不同凭据以保留现有审批隔离。对映射变更重启 Console。登录后的每次请求都通过后端验证网关会话，未绑定人员收到 403。断开工作台只退出本页，统一登出由企业网关管理。
+
+### 实例会话生命周期
+
+实例回报默认列出在线会话，可切换离线并按每页 50 条查看历史。服务端按数据库 seen 判定状态，kaer.instance-active-seconds 默认 30 秒。kaer.instance-retention-days 默认 30 天。清理任务每 kaer.instance-cleanup-delay-ms（默认 60000 毫秒）最多删除 500 条过期记录。已有 MySQL 库升级时执行 migrations/mysql-add-active-report-index.sql 和 mysql-add-report-expiry-index.sql。
+
+### 控制台工作空间、灰度和企业扩展
+
+管理身份登录一次，可在页面顶部切换已授权工作空间。kaer.admins 可以给同一个管理令牌配置多个 tenant/app/env，例如 local/demo/dev=<相同令牌>,local/demo/test=<相同令牌>。多环境身份调用管理 API 时通过 X-Kaer-Scope 选择完整工作空间；服务端逐请求校验。SDK 使用 kaer.clients 的部署凭据确定订阅环境。环境之间独立维护配置集、草稿、版本、实例和发布记录。
+
+首次创建配置集先全量发布。已有稳定版本后可选择按百分比灰度，或勾选在线实例 IP、输入自定义 IPv4/IPv6。IP 匹配 gRPC 连接对端地址，同一代理出口后的实例可能共同命中。自定义 IP 扩量可追加地址，选择全量后候选晋升稳定版本。升级旧 MySQL 库请执行 kaer-storage/src/main/resources/migrations/mysql-add-gray-ip.sql。
+
+企业认证可在 Java Console 注册一个 ConsoleSsoProvider Bean，实现登录跳转和逐请求身份验证，返回已映射的管理员令牌。提供方的回调登录成功后返回 /?sso=1。默认 OAuth2 Proxy 和令牌方式可继续使用。审批平台可在 Server 注册 ApprovalWorkflow Bean，在批准执行前根据 scope、draftId、审核人校验外部结果，失败应抛异常。外部系统可使用已有草稿提交、查询与批准 API。部署需强制审批时设置 kaer.approval-required=true，提交者和审核者使用独立身份凭据。
+
+业务方法可用 `@KaerListener(dataSetId = "order", keys = "timeout")` 只监听 order 的 timeout，事件的 `getDataSetId()` 标明来源。升级时将旧注解的 set 改为 dataSetId，为曾省略来源的监听方法补全 ID，并重新编译业务代码。普通 Java 的单键注册使用 `KeyChangeListener.onKeyChanged(KeyChanges)`；使用旧版 Consumer 重载的应用需重新编译并改用 KeyChangeListener。
+
+发布默认等待指定灾备库持久化。部署参数、单机调试开关和升级步骤见 [异地发布确认](docs/异地发布确认.md)。SDK 监听范围及回调源码见 [监听器源码比对](docs/监听器源码比对.md)。
+
+### 实例通知状态升级
+
+存量 MySQL 在各站点升级 Server 前执行一次 [通知状态迁移](kaer-storage/src/main/resources/migrations/mysql-add-notification-status.sql)。然后更新 Server、控制台和 SDK。新建 MySQL 使用完整建表脚本，H2 由启动脚本补列。
+
+在配置集的实例列表中点击安装版本，按实例和启动会话查看最后上报的加载状态、安装版本、已通知版本及失败原因。新注册监听器处理基线时，同一安装版本也会显示“通知处理中”。旧 SDK 缺少的状态显示为未上报。离线会话保留最后一次报告。
