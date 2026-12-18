@@ -1,0 +1,314 @@
+.gitignore
+  h_3407f4a8b1f0e2 1-11
+README.md
+  h_3407f4a8b1f0e2 1-320
+docs/客户端接入指南.html
+  h_3407f4a8b1f0e2 1-131
+docs/异地发布确认.md
+  h_3407f4a8b1f0e2 1-14
+docs/机房人工接管.md
+  h_3407f4a8b1f0e2 1-46
+docs/架构设计.md
+  h_3407f4a8b1f0e2 1-359
+docs/核心能力.html
+  h_3407f4a8b1f0e2 1
+docs/监听器源码比对.md
+  h_3407f4a8b1f0e2 1-61
+kaer-client/pom.xml
+  h_3407f4a8b1f0e2 1-12
+kaer-client/src/main/java/io/kaer/client/ChangeDispatcher.java
+  h_3407f4a8b1f0e2 1-94
+kaer-client/src/main/java/io/kaer/client/ClientDeployment.java
+  h_3407f4a8b1f0e2 1-44
+kaer-client/src/main/java/io/kaer/client/ConfigHealth.java
+  h_3407f4a8b1f0e2 1-36
+kaer-client/src/main/java/io/kaer/client/DirectEndpoints.java
+  h_3407f4a8b1f0e2 1-47
+kaer-client/src/main/java/io/kaer/client/EndpointLoadBalancer.java
+  h_3407f4a8b1f0e2 1-10
+kaer-client/src/main/java/io/kaer/client/EndpointLoadBalancers.java
+  h_3407f4a8b1f0e2 1-69
+kaer-client/src/main/java/io/kaer/client/EndpointProvider.java
+  h_3407f4a8b1f0e2 1-14
+kaer-client/src/main/java/io/kaer/client/EndpointRouter.java
+  h_3407f4a8b1f0e2 1-78
+kaer-client/src/main/java/io/kaer/client/KaerBootstrap.java
+  h_3407f4a8b1f0e2 1-108
+kaer-client/src/main/java/io/kaer/client/KaerClient.java
+  h_3407f4a8b1f0e2 1-526
+kaer-client/src/main/java/io/kaer/client/KaerConfig.java
+  h_3407f4a8b1f0e2 1-66
+kaer-client/src/main/java/io/kaer/client/KaerJson.java
+  h_3407f4a8b1f0e2 1-30
+kaer-client/src/main/java/io/kaer/client/KeyChangeListener.java
+  h_3407f4a8b1f0e2 1-6
+kaer-client/src/main/java/io/kaer/client/KeyChanges.java
+  h_3407f4a8b1f0e2 1-16
+kaer-client/src/main/java/io/kaer/client/NotificationBatch.java
+  h_3407f4a8b1f0e2 1-47
+kaer-client/src/main/java/io/kaer/client/ObjectBindings.java
+  h_3407f4a8b1f0e2 1-158
+kaer-client/src/main/java/io/kaer/client/SnapshotApplier.java
+  h_3407f4a8b1f0e2 1-9
+kaer-client/src/main/java/io/kaer/client/SnapshotCache.java
+  h_3407f4a8b1f0e2 1-69
+kaer-client/src/test/java/io/kaer/client/ChangeDispatcherTest.java
+  h_3407f4a8b1f0e2 1-54
+kaer-client/src/test/java/io/kaer/client/EndpointRoutingTest.java
+  h_3407f4a8b1f0e2 1-218
+kaer-client/src/test/java/io/kaer/client/LifecycleTest.java
+  h_3407f4a8b1f0e2 1-84
+kaer-console/index.html
+  h_3407f4a8b1f0e2 1-2
+kaer-console/package-lock.json
+  h_3407f4a8b1f0e2 1-1365
+kaer-console/package.json
+  h_3407f4a8b1f0e2 1-6
+kaer-console/pom.xml
+  h_3407f4a8b1f0e2 1-9
+kaer-console/src/App.vue
+  h_3407f4a8b1f0e2 1-511
+kaer-console/src/ApplicationInstances.vue
+  h_3407f4a8b1f0e2 1-207
+kaer-console/src/FieldDiff.vue
+  h_3407f4a8b1f0e2 1-17
+kaer-console/src/ReleaseHistory.vue
+  h_3407f4a8b1f0e2 1-57
+kaer-console/src/SiteFailover.vue
+  h_3407f4a8b1f0e2 1-45
+kaer-console/src/diff.js
+  h_3407f4a8b1f0e2 1-13
+kaer-console/src/fields.js
+  h_3407f4a8b1f0e2 1-28
+kaer-console/src/main.js
+  h_3407f4a8b1f0e2 1-4
+kaer-console/src/main/java/io/kaer/console/ConsoleApiProxy.java
+  h_3407f4a8b1f0e2 1-70
+kaer-console/src/main/java/io/kaer/console/ConsoleSsoProvider.java
+  h_3407f4a8b1f0e2 1-11
+kaer-console/src/main/java/io/kaer/console/EnterpriseLogin.java
+  h_3407f4a8b1f0e2 1-84
+kaer-console/src/main/java/io/kaer/console/KaerConsole.java
+  h_3407f4a8b1f0e2 1-12
+kaer-console/src/main/resources/application.properties
+  h_3407f4a8b1f0e2 1-3
+kaer-console/src/main/resources/static/assets/index-BNk8uNDg.css
+  h_3407f4a8b1f0e2 1
+kaer-console/src/main/resources/static/assets/index-CA6qJPve.js
+  h_3407f4a8b1f0e2 1-131
+kaer-console/src/main/resources/static/docs/capabilities.html
+  h_3407f4a8b1f0e2 1
+kaer-console/src/main/resources/static/docs/integration.html
+  h_3407f4a8b1f0e2 1-131
+kaer-console/src/main/resources/static/index.html
+  h_3407f4a8b1f0e2 1-4
+kaer-console/src/style.css
+  h_3407f4a8b1f0e2 1-38
+kaer-console/vite.config.js
+  h_3407f4a8b1f0e2 1-48
+kaer-core/pom.xml
+  h_3407f4a8b1f0e2 1-6
+kaer-core/src/main/java/io/kaer/core/annotation/KaerJsonValue.java
+  h_3407f4a8b1f0e2 1-16
+kaer-core/src/main/java/io/kaer/core/annotation/KaerListener.java
+  h_3407f4a8b1f0e2 1-14
+kaer-core/src/main/java/io/kaer/core/annotation/KaerValue.java
+  h_3407f4a8b1f0e2 1-18
+kaer-core/src/main/java/io/kaer/core/binding/ValueBinding.java
+  h_3407f4a8b1f0e2 1-57
+kaer-core/src/main/java/io/kaer/core/listener/ConfigChange.java
+  h_3407f4a8b1f0e2 1-27
+kaer-core/src/main/java/io/kaer/core/listener/ConfigChangeListener.java
+  h_3407f4a8b1f0e2 1-7
+kaer-core/src/main/java/io/kaer/core/listener/KaerConfigChangedEvent.java
+  h_3407f4a8b1f0e2 1-62
+kaer-core/src/main/java/io/kaer/core/listener/KaerListenerRegistry.java
+  h_3407f4a8b1f0e2 1-68
+kaer-debug-client/pom.xml
+  h_3407f4a8b1f0e2 1-10
+kaer-debug-client/src/main/java/io/kaer/demo/DebugClient.java
+  h_3407f4a8b1f0e2 1-32
+kaer-debug-client/src/main/resources/application.properties
+  h_3407f4a8b1f0e2 1-6
+kaer-native-demo/pom.xml
+  h_3407f4a8b1f0e2 1-8
+kaer-native-demo/src/main/java/io/kaer/demo/NativeClientDemo.java
+  h_3407f4a8b1f0e2 1-22
+kaer-protocol/pom.xml
+  h_3407f4a8b1f0e2 1-10
+kaer-protocol/src/main/java/io/kaer/protocol/Rpc.java
+  h_3407f4a8b1f0e2 1-48
+kaer-protocol/src/main/java/io/kaer/protocol/Wire.java
+  h_3407f4a8b1f0e2 1-4910
+kaer-protocol/src/main/proto/kaer.proto
+  h_3407f4a8b1f0e2 1-60
+kaer-server/pom.xml
+  h_3407f4a8b1f0e2 1-14
+kaer-server/src/main/java/io/kaer/server/Access.java
+  h_3407f4a8b1f0e2 1-74
+kaer-server/src/main/java/io/kaer/server/ApplicationInstances.java
+  h_3407f4a8b1f0e2 1-112
+kaer-server/src/main/java/io/kaer/server/ApprovalWorkflow.java
+  h_3407f4a8b1f0e2 1-6
+kaer-server/src/main/java/io/kaer/server/ConfigField.java
+  h_3407f4a8b1f0e2 1-119
+kaer-server/src/main/java/io/kaer/server/ConsoleApi.java
+  h_3407f4a8b1f0e2 1-164
+kaer-server/src/main/java/io/kaer/server/Distribution.java
+  h_3407f4a8b1f0e2 1-146
+kaer-server/src/main/java/io/kaer/server/DraftService.java
+  h_3407f4a8b1f0e2 1-85
+kaer-server/src/main/java/io/kaer/server/Drafts.java
+  h_3407f4a8b1f0e2 1-52
+kaer-server/src/main/java/io/kaer/server/FieldEdits.java
+  h_3407f4a8b1f0e2 1-93
+kaer-server/src/main/java/io/kaer/server/KaerServer.java
+  h_3407f4a8b1f0e2 1-15
+kaer-server/src/main/java/io/kaer/server/PresenceService.java
+  h_3407f4a8b1f0e2 1-77
+kaer-server/src/main/java/io/kaer/server/ReleaseCommand.java
+  h_3407f4a8b1f0e2 1-23
+kaer-server/src/main/java/io/kaer/server/ReleaseService.java
+  h_3407f4a8b1f0e2 1-235
+kaer-server/src/main/java/io/kaer/server/Replication.java
+  h_3407f4a8b1f0e2 1-150
+kaer-server/src/main/java/io/kaer/server/ReportRetention.java
+  h_3407f4a8b1f0e2 1-30
+kaer-server/src/main/java/io/kaer/server/RequestValidation.java
+  h_3407f4a8b1f0e2 1-17
+kaer-server/src/main/java/io/kaer/server/SiteApi.java
+  h_3407f4a8b1f0e2 1-24
+kaer-server/src/main/java/io/kaer/server/SiteControl.java
+  h_3407f4a8b1f0e2 1-158
+kaer-server/src/main/java/io/kaer/server/SnapshotService.java
+  h_3407f4a8b1f0e2 1-47
+kaer-server/src/main/resources/application-mysql.properties
+  h_3407f4a8b1f0e2 1-4
+kaer-server/src/main/resources/application.properties
+  h_3407f4a8b1f0e2 1-8
+kaer-server/src/test/java/io/kaer/server/ReleaseIntegrationTest.java
+  h_3407f4a8b1f0e2 1-933
+kaer-server/src/test/java/io/kaer/server/WorkspaceAccessTest.java
+  h_3407f4a8b1f0e2 1-20
+kaer-server/src/test/java/io/kaer/spring/KaerRefreshBridgeTest.java
+  h_3407f4a8b1f0e2 1-34
+kaer-spring-boot-starter/pom.xml
+  h_3407f4a8b1f0e2 1-9
+kaer-spring-boot-starter/src/main/java/io/kaer/spring/configdata/KaerConfigLoader.java
+  h_3407f4a8b1f0e2 1-33
+kaer-spring-boot-starter/src/main/java/io/kaer/spring/configdata/KaerLocationResolver.java
+  h_3407f4a8b1f0e2 1-28
+kaer-spring-boot-starter/src/main/java/io/kaer/spring/configdata/KaerPropertyPrecedence.java
+  h_3407f4a8b1f0e2 1-64
+kaer-spring-boot-starter/src/main/resources/META-INF/spring.factories
+  h_3407f4a8b1f0e2 1-4
+kaer-spring/pom.xml
+  h_3407f4a8b1f0e2 1-10
+kaer-spring/src/main/java/io/kaer/spring/EnableKaerConfig.java
+  h_3407f4a8b1f0e2 1-17
+kaer-spring/src/main/java/io/kaer/spring/KaerConfigChangedEvent.java
+  h_3407f4a8b1f0e2 1-22
+kaer-spring/src/main/java/io/kaer/spring/KaerRefreshBridge.java
+  h_3407f4a8b1f0e2 1-89
+kaer-spring/src/main/java/io/kaer/spring/KaerSpringBootstrap.java
+  h_3407f4a8b1f0e2 1-96
+kaer-spring/src/main/java/io/kaer/spring/KaerSpringSources.java
+  h_3407f4a8b1f0e2 1-86
+kaer-spring/src/main/java/io/kaer/spring/binding/BindingRegistry.java
+  h_3407f4a8b1f0e2 1-116
+kaer-spring/src/main/java/io/kaer/spring/binding/KaerAnnotationProcessor.java
+  h_3407f4a8b1f0e2 1-59
+kaer-spring/src/main/java/io/kaer/spring/binding/KaerBindingConfiguration.java
+  h_3407f4a8b1f0e2 1-42
+kaer-spring/src/main/java/io/kaer/spring/binding/KaerJsonValueProcessor.java
+  h_3407f4a8b1f0e2 1-21
+kaer-spring/src/main/java/io/kaer/spring/binding/KaerValueProcessor.java
+  h_3407f4a8b1f0e2 1-20
+kaer-spring/src/main/java/io/kaer/spring/binding/SpringKaerListeners.java
+  h_3407f4a8b1f0e2 1-71
+kaer-spring/src/main/java/io/kaer/spring/binding/SpringValueProcessor.java
+  h_3407f4a8b1f0e2 1-52
+kaer-storage/pom.xml
+  h_3407f4a8b1f0e2 1-12
+kaer-storage/src/main/java/io/kaer/storage/DraftMapper.java
+  h_3407f4a8b1f0e2 1-23
+kaer-storage/src/main/java/io/kaer/storage/DraftRow.java
+  h_3407f4a8b1f0e2 1-15
+kaer-storage/src/main/java/io/kaer/storage/FieldEditRow.java
+  h_3407f4a8b1f0e2 1-7
+kaer-storage/src/main/java/io/kaer/storage/InstanceMapper.java
+  h_3407f4a8b1f0e2 1-34
+kaer-storage/src/main/java/io/kaer/storage/InstanceReportRow.java
+  h_3407f4a8b1f0e2 1-12
+kaer-storage/src/main/java/io/kaer/storage/PresenceMapper.java
+  h_3407f4a8b1f0e2 1-22
+kaer-storage/src/main/java/io/kaer/storage/ReleaseMapper.java
+  h_3407f4a8b1f0e2 1-81
+kaer-storage/src/main/java/io/kaer/storage/ReleasePlan.java
+  h_3407f4a8b1f0e2 1-17
+kaer-storage/src/main/java/io/kaer/storage/SiteRole.java
+  h_3407f4a8b1f0e2 1-7
+kaer-storage/src/main/java/io/kaer/storage/SiteRoleMapper.java
+  h_3407f4a8b1f0e2 1-16
+kaer-storage/src/main/java/io/kaer/storage/SnapshotRow.java
+  h_3407f4a8b1f0e2 1-9
+kaer-storage/src/main/java/io/kaer/storage/StorageConfiguration.java
+  h_3407f4a8b1f0e2 1-22
+kaer-storage/src/main/java/io/kaer/storage/TargetRow.java
+  h_3407f4a8b1f0e2 1-12
+kaer-storage/src/main/resources/io/kaer/storage/DraftMapper.xml
+  h_3407f4a8b1f0e2 1-25
+kaer-storage/src/main/resources/io/kaer/storage/InstanceMapper.xml
+  h_3407f4a8b1f0e2 1-72
+kaer-storage/src/main/resources/io/kaer/storage/PresenceMapper.xml
+  h_3407f4a8b1f0e2 1-34
+kaer-storage/src/main/resources/io/kaer/storage/ReleaseMapper.xml
+  h_3407f4a8b1f0e2 1-119
+kaer-storage/src/main/resources/io/kaer/storage/SiteRoleMapper.xml
+  h_3407f4a8b1f0e2 1-12
+kaer-storage/src/main/resources/kaer-schema-mysql.sql
+  h_3407f4a8b1f0e2 1-98
+kaer-storage/src/main/resources/kaer-schema.sql
+  h_3407f4a8b1f0e2 1-135
+kaer-storage/src/main/resources/migrations/mysql-add-active-report-index.sql
+  h_3407f4a8b1f0e2 1
+kaer-storage/src/main/resources/migrations/mysql-add-app-ip-deleted.sql
+  h_3407f4a8b1f0e2 1-2
+kaer-storage/src/main/resources/migrations/mysql-add-app-ip-history-index.sql
+  h_3407f4a8b1f0e2 1
+kaer-storage/src/main/resources/migrations/mysql-add-app-ip.sql
+  h_3407f4a8b1f0e2 1-15
+kaer-storage/src/main/resources/migrations/mysql-add-delivery-plan.sql
+  h_3407f4a8b1f0e2 1-10
+kaer-storage/src/main/resources/migrations/mysql-add-field-edit.sql
+  h_3407f4a8b1f0e2 1-7
+kaer-storage/src/main/resources/migrations/mysql-add-gray-ip.sql
+  h_3407f4a8b1f0e2 1-5
+kaer-storage/src/main/resources/migrations/mysql-add-instance-ip.sql
+  h_3407f4a8b1f0e2 1-2
+kaer-storage/src/main/resources/migrations/mysql-add-notification-status.sql
+  h_3407f4a8b1f0e2 1-7
+kaer-storage/src/main/resources/migrations/mysql-add-report-expiry-index.sql
+  h_3407f4a8b1f0e2 1
+kaer-storage/src/main/resources/migrations/mysql-add-session-summary.sql
+  h_3407f4a8b1f0e2 1-6
+kaer-storage/src/main/resources/migrations/mysql-add-site-role.sql
+  h_3407f4a8b1f0e2 1-9
+kaer-storage/src/main/resources/migrations/mysql-add-subscription-presence.sql
+  h_3407f4a8b1f0e2 1-16
+kaer-storage/src/main/resources/migrations/mysql-field-edit-owner.sql
+  h_3407f4a8b1f0e2 1-13
+pom.xml
+  h_3407f4a8b1f0e2 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "172f1a92be182c7be3b55792809385578ab727a0",
+  "prompts": {},
+  "humans": {
+    "h_3407f4a8b1f0e2": {
+      "author": "linzixiang199141 <45085325+linzixiang199141@users.noreply.github.com>"
+    }
+  }
+}
