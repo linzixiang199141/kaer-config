@@ -12,6 +12,7 @@ import org.springframework.context.event.ContextRefreshedEvent;
 final class KaerRefreshBridge {
     private final Map<String, PendingChanges> pending = new LinkedHashMap<>();
     private ConfigurableApplicationContext ready;
+    private volatile boolean closed;
     private final java.util.concurrent.CountDownLatch beansReady = new java.util.concurrent.CountDownLatch(1);
 
     /** SDK 通知线程等待初始化完成，使通知版本覆盖同步 Spring 刷新。 */
@@ -25,6 +26,13 @@ final class KaerRefreshBridge {
         changed(event);
     }
 
+    synchronized void close() {
+        closed = true;
+        pending.clear();
+        ready = null;
+        beansReady.countDown();
+    }
+
     /** 积压事件在锁外投递。排空期间到达的事件进入下一批，避免新通知越过积压通知。 */
     void attach(ConfigurableApplicationContext context) {
         context.addApplicationListener((ContextRefreshedEvent event) -> {
@@ -32,6 +40,7 @@ final class KaerRefreshBridge {
             while (true) {
                 Map<String, PendingChanges> backlog;
                 synchronized (this) {
+                    if (closed) return;
                     if (pending.isEmpty()) {
                         ready = context;
                         beansReady.countDown();
@@ -49,6 +58,7 @@ final class KaerRefreshBridge {
     void changed(KaerConfigChangedEvent event) {
         ConfigurableApplicationContext context;
         synchronized (this) {
+            if (closed) return;
             context = ready;
             if (context == null) {
                 pending.computeIfAbsent(event.getDataSetId(), ignored -> new PendingChanges()).add(event);
@@ -59,13 +69,14 @@ final class KaerRefreshBridge {
     }
 
     private void publish(ConfigurableApplicationContext context, KaerConfigChangedEvent event, Set<String> touched) {
+        if (closed) return;
         RuntimeException failure = null;
         try { context.getBean(BindingRegistry.class).refresh(event.getDataSetId(), touched); }
         catch (RuntimeException e) { failure = e; }
-        if (!event.getKeys().isEmpty()) {
+        if (!closed && !event.getKeys().isEmpty()) {
             try { context.getBean(SpringKaerListeners.class).publish(event); }
             catch (RuntimeException e) { failure = e; }
-            context.publishEvent(new io.kaer.spring.KaerConfigChangedEvent(context, event));
+            if (!closed) context.publishEvent(new io.kaer.spring.KaerConfigChangedEvent(context, event));
         }
         if (failure != null) throw failure;
     }

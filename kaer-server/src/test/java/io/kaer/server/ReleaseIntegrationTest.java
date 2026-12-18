@@ -541,6 +541,7 @@ public class ReleaseIntegrationTest {
                 deployment.put("timeout", "local-global");
                 deployment.put("kaer.property-precedence", "kaer-first");
                 deployment.put("kaer.data-set-ids", "order, limits");
+                deployment.put("kaer.optional-data-set-ids", "marketing");
                 deployment.put("kaer.endpoints", "127.0.0.1:" + server.getBean(Distribution.class).listeningPort());
                 deployment.put("kaer.instance", "standalone-spring");
                 deployment.put("kaer.token", TOKEN);
@@ -552,6 +553,13 @@ public class ReleaseIntegrationTest {
                 context.refresh();
                 TimeoutPolicy bean = context.getBean(TimeoutPolicy.class);
                 StandaloneConsumer consumer = context.getBean(StandaloneConsumer.class);
+                assertEquals("default", consumer.message);
+                assertFalse(context.getBean("kaer:marketing", KaerConfig.class).health().hasSnapshot());
+                ReleaseCommand marketing = publish(0, "");
+                marketing.content = "message=hello";
+                releases.change(SCOPE, "marketing", marketing);
+                await(() -> "hello".equals(consumer.message));
+                assertEquals("hello", context.getEnvironment().getProperty("[marketing].message"));
                 assertEquals("3", consumer.order.getString("timeout", null));
                 assertEquals("3", consumer.timeout);
                 assertEquals("3", consumer.mergedTimeout);
@@ -625,6 +633,8 @@ public class ReleaseIntegrationTest {
 
         @org.springframework.beans.factory.annotation.Value("${timeout}")
         private volatile String mergedTimeout;
+        @org.springframework.beans.factory.annotation.Value("${[marketing].message:default}")
+        private volatile String message;
         @org.springframework.beans.factory.annotation.Value("${[order].timeout}")
         private volatile String timeout;
     }
